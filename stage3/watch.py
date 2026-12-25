@@ -1,26 +1,34 @@
-"""Watch the REINFORCE agent balance the pole.
+"""Watch an agent balance the pole: untrained first, then trained.
 
-python watch.py         opens a window: untrained agent first, then the trained one
-python watch.py --gif   saves both side by side, with the action probabilities
+python watch.py ppo               opens a window with the PPO agent
+python watch.py reinforce         opens a window with the REINFORCE agent
+python watch.py ppo --gif         saves both side by side, with the action probabilities
 """
 import sys
 from pathlib import Path
 import gymnasium as gym
 import numpy as np
 import torch
-from reinforce import choose_action, make_policy, play_episode, train
+import ppo
+import reinforce
+from reinforce import choose_action, play_episode
 
 HERE = Path(__file__).resolve().parent
-WEIGHTS = HERE / "cartpole_reinforce.pt"
+GIFS = {"reinforce": "2_reinforce_before_and_after.gif", "ppo": "4_ppo_before_and_after.gif"}
 
 
-def load_trained():
+def make_untrained(name):
+    return ppo.make_net(4, 2) if name == "ppo" else reinforce.make_policy(4, 2)
+
+
+def load_trained(name):
     """Use the saved weights; train and save them the first time."""
-    policy = make_policy(4, 2)
-    if not WEIGHTS.exists():
+    policy, weights = make_untrained(name), HERE / f"cartpole_{name}.pt"
+    if not weights.exists():
         print("training once, less than a minute...")
-        torch.save(train()[0].state_dict(), WEIGHTS)
-    policy.load_state_dict(torch.load(WEIGHTS))
+        trained = ppo.train()[0] if name == "ppo" else reinforce.train()[0]
+        torch.save(trained.state_dict(), weights)
+    policy.load_state_dict(torch.load(weights))
     return policy
 
 
@@ -48,7 +56,7 @@ def record(policy, n_frames=500):
     return out
 
 
-def save_gif(untrained, trained):
+def save_gif(name, untrained, trained):
     from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.load_default(size=24)
     images = []
@@ -58,7 +66,7 @@ def save_gif(untrained, trained):
         for i, (frame, probs) in enumerate(pair):
             x = i * 600
             img.paste(Image.fromarray(frame), (x, 0))
-            pen.text((x + 20, 15), ["untrained (keeps restarting)", "trained with REINFORCE"][i], fill="black", font=font)
+            pen.text((x + 20, 15), ["untrained (keeps restarting)", f"trained with {name.upper()}"][i], fill="black", font=font)
             for j, word in enumerate(["left", "right"]):
                 y = 395 + j * 38
                 pen.text((x + 40, y), word, fill="black", font=font)
@@ -67,16 +75,20 @@ def save_gif(untrained, trained):
                 pen.text((x + 495, y), f"{probs[j]:.0%}", fill="black", font=font)
         pen.line([(600, 0), (600, 480)], fill="#c4c4c4", width=2)
         images.append(img.resize((900, 360)))
-    path = HERE.parent / "visualizations" / "stage3" / "2_reinforce_before_and_after.gif"
+    path = HERE.parent / "visualizations" / "stage3" / GIFS[name]
     images[0].save(path, save_all=True, append_images=images[1:], duration=40, loop=0)
     print("saved", path)
 
 
 if __name__ == "__main__":
+    names = [x for x in sys.argv[1:] if x in GIFS]
+    if len(names) != 1:
+        sys.exit("say which agent: python watch.py ppo   or   python watch.py reinforce")
+    name = names[0]
     torch.manual_seed(0)
-    untrained, trained = make_policy(4, 2), load_trained()
+    untrained, trained = make_untrained(name), load_trained(name)
     if "--gif" in sys.argv:
-        save_gif(untrained, trained)
+        save_gif(name, untrained, trained)
     else:
         print("untrained:")
         watch(untrained, 5)

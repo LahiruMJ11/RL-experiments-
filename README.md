@@ -36,3 +36,37 @@ python stage2/watch.py --gif    # make the GIF above
 ```
 
 Code: [`stage2/dqn.py`](stage2/dqn.py)
+
+## 2.) Pole balancing with PPO
+
+Proximal Policy Optimization (PPO) plays the same CartPole game. Instead of estimating how good each push is,
+it learns the probability of each push directly.
+
+![Untrained agent on the left, trained PPO agent on the right](visualizations/stage3/4_ppo_before_and_after.gif)
+
+*The bars show the probability the agent gives to each push. Left: before training, always close to 50/50.
+Right: after training, it balances the pole for 500 steps, the maximum.*
+
+**How it works**
+
+- The actor chooses the pushes, and the critic estimates how much reward to expect from each state.
+- Four games run side by side, and the agent learns from chunks of 512 steps.
+- Each chunk is reused four times. Clipping discourages the policy from changing too much on one chunk.
+
+**Results**
+
+![Learning curves of PPO, DQN and REINFORCE](visualizations/stage3/3_three_agents.png)
+
+After 100,000 steps of training, PPO scored 500 out of 500 on all five seeds not used for tuning.
+The chart also shows DQN and REINFORCE, a simpler policy gradient method, on the same seeds.
+This is one easy game with light tuning, so it is not a general ranking of the three algorithms.
+
+**Run it**
+
+```bash
+python stage3/ppo.py                # train an agent and print its progress
+python stage3/watch.py ppo          # watch the untrained and trained agents in a window
+python stage3/watch.py ppo --gif    # make the GIF above
+```
+
+Code: [`stage3/ppo.py`](stage3/ppo.py), [`stage3/reinforce.py`](stage3/reinforce.py)
