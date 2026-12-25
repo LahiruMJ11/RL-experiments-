@@ -1,0 +1,11 @@
+# Research proposal and papers
+/papers/
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor and macOS files
+.idea/
+.DS_Store
