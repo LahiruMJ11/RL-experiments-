@@ -9,3 +9,6 @@ __pycache__/
 # Editor and macOS files
 .idea/
 .DS_Store
+
+# Simulator warnings
+MUJOCO_LOG.TXT

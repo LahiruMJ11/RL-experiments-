@@ -103,3 +103,48 @@ python stage3/watch.py ppo --gif           # make the GIF
 ```
 
 Code: [`stage3/ppo.py`](stage3/ppo.py), [`stage3/reinforce.py`](stage3/reinforce.py)
+
+## 3.) Keeping the ability to learn when the task changes
+
+When the task keeps changing, a normal PPO agent slowly loses its ability to learn new things.
+This is called loss of plasticity. Here HalfCheetah must run forward, then backward, then forward again, and so on:
+six tasks of 500,000 steps each. The agent is never told that the task has changed.
+
+![Plain PPO on the left, PPO that repairs itself on the right, over six tasks](visualizations/stage5/9_before_and_after.gif)
+
+*Both agents at the end of each task (seed 12, the run closest to the average).
+Left: plain PPO is almost unable to learn by task 6. Right: the agent that repairs itself still learns every task.*
+
+**How it works**
+
+1. **Notice:** the agent watches its own reward. A sudden, large fall means that the task has probably changed.
+2. **Shrink:** every weight of the actor is multiplied by 0.4, because large weights make it hard to learn something new.
+3. **Explore:** the randomness of the moves goes back to its starting value.
+
+**Results**
+
+Score at the end of each task, average of five seeds (higher is better):
+
+| Agent | 1 forward | 2 backward | 3 forward | 4 backward | 5 forward | 6 backward |
+|---|---|---|---|---|---|---|
+| Plain PPO | 5133 | 1945 | 2639 | 672 | 431 | 106 |
+| **PPO that repairs itself** | 5133 | 6863 | 4828 | 7144 | 5271 | **6908** |
+| New agent for every task | 5133 | 6821 | 4200 | 7143 | 4524 | 6828 |
+
+- It noticed all 25 task changes within 2,048 steps, with 2 false alarms.
+- It learns about as well as a new agent for every task, without being told when the task changes.
+
+**Limits**
+
+- It does not prevent forgetting: the agent has to relearn an old task when it comes back.
+- It was tested on one game with one easy-to-notice change, and the alarm limit was chosen using the same five seeds.
+
+**Run it**
+
+```bash
+python stage5/step4_many_changes.py          # plain PPO and new agents (about 20 minutes)
+python stage5/step5_detect_and_act.py        # the agent that repairs itself (about 10 minutes)
+python visualizations/stage5/make_gif.py     # make the GIF above (about 5 minutes)
+```
+
+Code: [`stage5/step5_detect_and_act.py`](stage5/step5_detect_and_act.py)
