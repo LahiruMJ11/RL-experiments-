@@ -136,7 +136,7 @@ Score at the end of each task, average of five seeds (higher is better):
 
 **Limits**
 
-- It does not prevent forgetting: the agent has to relearn an old task when it comes back.
+- It does not prevent forgetting: the agent has to relearn an old task when it comes back. Section 4 adds a memory for this.
 - It was tested on one game with one easy-to-notice change, and the alarm limit was chosen using the same five seeds.
 
 **Run it**
@@ -148,3 +148,92 @@ python visualizations/stage5/make_gif.py     # make the GIF above (about 5 minut
 ```
 
 Code: [`stage5/step5_detect_and_act.py`](stage5/step5_detect_and_act.py)
+
+## 4.) Remembering old tasks
+
+The agent from section 3 can learn new tasks, but it forgets the old ones. Here it also gets a memory.
+Now there are four kinds of task: run forward, run backward, run with weaker joints, and run with the state numbers
+in a different order. The agent is never told when the task changes, or which task it is.
+
+![Plain PPO, no memory and the complete agent, soon after an old task returns](visualizations/stage7/2_final_exam.gif)
+
+*Each agent 50,000 training steps after an old task comes back (seed 58, the run closest to the average).*
+
+**How it works**
+
+1. **Notice:** the reward suddenly falls, so the task has probably changed.
+2. **Save:** the agent stores the skill it was using.
+3. **Try:** every saved skill plays for a short time, from a standing start.
+4. **Reuse or repair:** if a skill still earns at least half of its usual reward, the agent continues with it.
+   If none does, the agent shrinks its weights, explores again and learns the new task.
+
+**Final test**
+
+Eight tasks of 500,000 steps each, on ten seeds that were not used before. All rules were fixed before the test.
+In training, a robot that lies on its back for one second is put back on its feet. This help is the same for all four agents,
+and there is no help when the scores are measured.
+
+![Scores of the four agents over eight tasks](visualizations/stage7/1_final_exam.png)
+
+| Agent | Whole life | Soon after an old task returns | End of returning tasks |
+|---|---|---|---|
+| Plain PPO | 817 | -318 | 91 |
+| No memory | 4243 | 1059 | 5163 |
+| New agent for every task (told about each change) | 4356 | 1692 | 5295 |
+| **Complete agent** | **4949** | **5330** | **5727** |
+
+*Average scores. "Soon" means after 50,000 steps. "Whole life" leaves out the test at the exact moment of each change.*
+
+**Conclusions**
+
+- The agent noticed 69 of 70 changes, and made the right choice every time.
+- Memory gives a much faster start when an old task returns: about five times the score of the agent without memory.
+- Over the whole life, it was better than a new agent for every task in 9 of 10 seeds, without being told about the changes.
+- Falling over was a real problem. In an earlier test without the help, robots often learned to slide on their backs,
+  and the complete agent only did as well as a new agent (3715 and 3712).
+
+**Limits**
+
+- If a skill was not learned well the first time, the memory brings back that weak skill.
+- In this test, the robot does not stand up by itself; the simulator does it. Section 5 shows a way to solve this.
+- It was tested on one robot, with sudden changes only.
+
+**Run it**
+
+```bash
+python stage7/step2_exam_helped_up.py       # the final test (about 25 minutes)
+python visualizations/stage7/draw_exam.py   # make the chart
+python visualizations/stage7/make_gif.py    # make the GIF (about 7 minutes)
+```
+
+Code: [`stage6/step4_final_exam.py`](stage6/step4_final_exam.py) (the agents and the tasks),
+[`stage7/step2_exam_helped_up.py`](stage7/step2_exam_helped_up.py) (the test with the help)
+
+## 5.) Standing up again with hierarchical RL
+
+When the robot falls on its back, one network that learns everything never gets up. Sliding on its back already earns
+some reward, so it keeps doing that. The solution here is a simple form of hierarchical RL: a higher level chooses
+which skill acts, and each skill has its own network and its own reward.
+
+![One network stays on its back, two skills stand up and run](visualizations/stage7/3_stand_up.gif)
+
+*Both robots start on their backs. Left: one network for everything. Right: two skills (seed 1, the run closest to the average).*
+
+- **Higher level:** a fixed rule. If the robot is on its back, the stand-up skill acts. When it stands again, the running skill acts.
+- **Stand-up skill:** earns reward only for the angle of the body.
+- **Running skill:** earns reward for running, plus a small bonus for staying upright.
+
+| Average of ten seeds | Score when starting on its back | Gets up |
+|---|---|---|
+| One network for everything | 1529 | 0% |
+| **Two skills** | **6356** | **100%** |
+
+The robot usually stands up in about one second. The two skills together used twice as much training as the one network,
+the higher level is written by hand and not learned, and this is not yet part of the agent in section 4.
+
+```bash
+python stage7/step5_stand_up.py                       # train and test (about 5 minutes)
+python visualizations/stage7/make_stand_up_gif.py     # make the GIF
+```
+
+Code: [`stage7/step5_stand_up.py`](stage7/step5_stand_up.py)
